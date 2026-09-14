@@ -1,0 +1,11 @@
+pyproject.toml
+openroot_product/__init__.py
+openroot_product/core.py
+openroot_product/meter.py
+openroot_product/server.py
+openroot_product.egg-info/PKG-INFO
+openroot_product.egg-info/SOURCES.txt
+openroot_product.egg-info/dependency_links.txt
+openroot_product.egg-info/requires.txt
+openroot_product.egg-info/top_level.txt
+tests/test_core.py

@@ -1,0 +1,13 @@
+[Unit]
+Description=OpenRoot Thermal Product API (PoPW metered)
+After=network.target
+
+[Service]
+ExecStart=/home/jesse/openroot/venv/api/bin/uvicorn openroot_product.server:app --host 0.0.0.0 --port 8790
+WorkingDirectory=/home/jesse/src/openroot-product
+Environment=OPENROOT_MASTER_KEY=__SETME__
+Restart=always
+User=jesse
+
+[Install]
+WantedBy=multi-user.target

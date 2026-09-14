@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "openroot-product"
+version = "0.1.0"
+description = "Solar-thermal computation API + PoPW metered hosted tier (OpenRoot)"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn"]
+[tool.setuptools.packages.find]
+include = ["openroot_product*"]
