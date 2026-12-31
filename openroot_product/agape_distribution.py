@@ -35,7 +35,12 @@ def distribute(pool, nodes, threshold=100.0,
                       key=lambda t: t[0], reverse=False)
     uplift_spent = 0.0
     for deficit, nid in deficits:
-        if deficit <= 0 or remaining <= 0: break
+        # FIX F-B (2026-12-31): above-threshold nodes (deficit <= 0) must be
+        # SKIPPED, not abort the loop. Deficits sort ascending, so the first
+        # healthy node used to `break` the loop and silently disable uplift
+        # for every needy node (repro: poor got 55.57, uplift_spent=0.0).
+        if remaining <= 0: break
+        if deficit <= 0: continue
         give = min(deficit, remaining)
         alloc[nid] += give; remaining -= give; uplift_spent += give
 
@@ -44,12 +49,17 @@ def distribute(pool, nodes, threshold=100.0,
         reward_budget = remaining * contrib_weight
         total_c = sum(max(n.get("contribution", 0), 0) for n in alive) or 1
         raw = {n["id"]: max(n.get("contribution", 0), 0) / total_c for n in alive}
-        # cap any single node's reward at 3x uniform share (fairness brake)
-        cap = 3.0 / len(alive) if alive else 1.0
-        raw = {k: min(v, cap) for k, v in raw.items()}
-        tc = sum(raw.values()) or 1.0
+        # FIX F-C (2026-12-31): fairness brake applied POST-normalization.
+        # Capping pre-normalization shares then renormalizing by tc let a
+        # single dominant contributor absorb the whole reward budget again
+        # (measured 4.83x uniform). Scale all shares so the max equals the
+        # 3x uniform share of the reward budget; the unspent remainder stays
+        # in `remaining` and flows to legacy/uniform (conservation kept).
+        cap_frac = 3.0 / len(alive) if alive else 1.0
+        mx = max(raw.values()) if raw else 0.0
+        scale = min(1.0, cap_frac / mx) if mx > 0 else 0.0
         for k, v in raw.items():
-            share = reward_budget * v / tc
+            share = reward_budget * v * scale
             alloc[k] += share; remaining -= share
 
     # 3. LEGACY: compounding endowment (never spent by the living)
@@ -60,11 +70,19 @@ def distribute(pool, nodes, threshold=100.0,
     if alive and remaining > 0:
         per = remaining / len(alive)
         for n in alive: alloc[n["id"]] += per
+        remaining = 0.0
+
+    # FIX (accounting, found by S2 falsification harness 2026-12-31): with no
+    # alive nodes the pool (minus the legacy skim) had nowhere to go and
+    # vanished from the books. Report it explicitly; conservation now reads
+    #   sum(alloc) + legacy_endowment + undistributed == pool
+    undistributed = max(remaining, 0.0)
 
     after = [n["capacity"] + alloc[n["id"]] for n in alive]
     return {
         "allocation": alloc,
         "legacy_endowment": round(legacy, 2),
+        "undistributed": round(undistributed, 2),
         "uplift_spent": round(uplift_spent, 2),
         "gini_before": round(gini([n["capacity"] for n in alive]), 4),
         "gini_after": round(gini(after), 4),
