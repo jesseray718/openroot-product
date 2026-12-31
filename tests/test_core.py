@@ -1,11 +1,18 @@
 import pytest
 from openroot_product import core
 
+# FIX (2026-12-31, S2 falsification pass): tests referenced core.carnet_from_c
+# (typo) which never existed -> AttributeError since creation. Module API is
+# carnot_from_c / carnot_efficiency (core.py:6,10). Second-layer fix: the old
+# "== 0.25" conflation -- the VERIFIED anchor (lumo handoff 2026-09-13:
+# "Carnot(400K/300K)=0.25 exact") is the KELVIN-level identity; the Celsius
+# route adds 273.15, giving 0.249906... (correct physics, not exact 0.25).
 def test_carnot_exact():
-    assert core.carnet_from_c(127, 27) == 0.25
+    assert core.carnot_efficiency(400.0, 300.0) == 0.25
+    assert core.carnot_from_c(127, 27) == pytest.approx(0.249906, abs=1e-5)
 
 def test_carnot_invalid():
-    with pytest.raises(ValueError): core.carnet_from_c(20, 30)
+    with pytest.raises(ValueError): core.carnot_from_c(20, 30)
 
 def test_dispatch_stirling_positive():
     w = core.dispatch("stirling", {"q_in_w": 1000, "t_hot_c": 150, "t_cold_c": 40})
@@ -33,4 +40,10 @@ def test_contributor_reward_capped():
 def test_gini_bounds():
     assert gini([]) == 0.0
     assert gini([5, 5, 5]) == 0.0
-    assert gini([0, 100]) > 0.9
+    # FIX (2026-12-31): old assertion gini([0,100]) > 0.9 is mathematically
+    # impossible -- the Gini upper bound for n=2 is (n-1)/n = 0.5, and the
+    # implementation's 0.5 is CORRECT (verified by hand: 2*200/(2*100)-3/2).
+    # Original intent (strong concentration -> high Gini) preserved with an
+    # n=100 vector whose bound is 0.99.
+    assert gini([0, 100]) == pytest.approx(0.5)
+    assert gini([0] * 99 + [100]) > 0.9
